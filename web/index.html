@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>团队工作台</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><aside class="rail"><div class="brand"><i class="mark" aria-hidden="true"></i><b>团队工作台</b></div>
+<div class="railhead"><span>项目空间</span><button id="addProject" aria-label="新建或接入项目">＋</button></div><nav id="projects"></nav>
+<div class="railhead lower">执行成员</div><section id="agents"></section><div class="meter"><b>Codex 五小时额度</b><progress id="meter" max="100"></progress><small id="quota"></small></div><footer><span class="lamp"></span> 本机工作空间</footer></aside>
+<main><div class="context">工作空间 <span>/</span> <strong id="crumb">项目</strong></div>
+<header><div><h1 id="projectTitle">项目看板</h1><div class="sub" id="location"></div></div><button id="addTask" class="primary">＋ 新建任务</button></header>
+<div class="bar"><h2>任务看板</h2><label>执行者 <select id="filter"><option value="">全部成员</option></select></label></div>
+<div id="board" class="board"></div><p id="empty"></p></main>
+<dialog id="modal"><div class="dhead"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭">×</button></div><div id="dialogBody"></div></dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+<template id="projectForm"><form><label>项目文件夹名称<input name="project" required maxlength="100" placeholder="例如：数据库课程作业"></label><label class="check"><input type="checkbox" name="adopt"> 接入 C:\Workspace 下已有的目录</label><button class="primary">保存项目</button></form></template>
+<template id="taskForm"><form><label>任务名称<input name="title" required maxlength="140"></label><label>任务说明与验收条件<textarea name="brief" required rows="4" placeholder="写清要完成的事，以及队长如何判断结果合格"></textarea></label>
+<div class="pair"><label>执行者<select name="agent"></select></label><label>模型<input name="model" placeholder="使用应用默认模型"></label></div>
+<label>权限<select name="mode"><option value="read">只读分析</option><option value="write">写入项目交付文件</option></select></label>
+<label class="check"><input type="checkbox" name="important"> 重要任务 · 锁定所填 Codex 模型，配额恢复后续跑</label>
+<label class="check"><input type="checkbox" name="captain"> Codex 队长任务 · 可使用预留的 25% 额度</label>
+<div class="pair"><label>输入路径<textarea name="inputs" rows="2" placeholder="每行一个相对路径"></textarea></label><label>交付路径<textarea name="outputs" rows="2" placeholder="每行一个相对路径"></textarea></label></div>
+<label>依赖任务编号<input name="deps" placeholder="可留空，多个编号用逗号分隔"></label>
+<details><summary>WorkBuddy 脚本执行权限</summary><label>已审查的命令<input name="command" placeholder="例如 python generate-report.py"></label><small>脚本需列为输入。系统记录文件指纹，派工前复查。</small></details>
+<button class="primary">创建任务</button></form></template>
+</body></html>
