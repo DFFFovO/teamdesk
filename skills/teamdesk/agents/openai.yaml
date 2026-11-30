@@ -1,0 +1,4 @@
+interface:
+  display_name: "TeamDesk 团队派工"
+  short_description: "在当前聊天中由 Codex 给团队成员派工、跟进交接并验收项目成果"
+  default_prompt: "使用 $teamdesk 作为队长，帮我在共享项目中分配任务并验收。"
