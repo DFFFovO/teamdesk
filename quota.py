@@ -1,13 +1,13 @@
 """从本机 Codex app-server 的只读 RPC 获取订阅配额。"""
 import json
+import os
 import subprocess
 import threading
 import time
+from task_state import DECISION as DECIDE, QUOTA as STATUS
 
 LOCK = threading.Lock()
 cached = {}
-STATUS = "等待额度刷新"
-DECIDE = "待队长决定"
 
 
 def parse(result):
@@ -17,8 +17,14 @@ def parse(result):
     if not short or not isinstance(short.get("usedPercent"),(float,int)):
         raise ValueError("未返回五小时额度")
     exhausted = [w for w in windows if (w.get("usedPercent") or 0)>=100]
+    details = [
+        {"minutes": window.get("windowDurationMins"),
+         "remaining": max(0, 100 - window["usedPercent"]), "reset_time": window.get("resetsAt")}
+        for window in windows if type(window.get("usedPercent")) in (float,int)
+    ]
     return dict(remaining=max(0,100-short["usedPercent"]), reset=short.get("resetsAt"),
-                blocked=bool(exhausted), unblock=max((w.get("resetsAt") or 0 for w in exhausted),default=0))
+                blocked=bool(exhausted), unblock=max((w.get("resetsAt") or 0 for w in exhausted),default=0),
+                quota_status="verified", quota_source="codex app-server", provider="openai", windows=details)
 
 
 def read(codex):
@@ -33,14 +39,20 @@ def read(codex):
     try:
         proc.stdin.write(msg(1,"initialize",{"clientInfo":{"name":"teamdesk","version":"1.0"}}))
         proc.stdin.flush()
+        account = {}
         for line in proc.stdout:
             item=json.loads(line)
             if item.get("id")==1:
                 if "error" in item: break
-                proc.stdin.write('{"method":"initialized"}\n'+msg(2,"account/rateLimits/read",{}))
+                proc.stdin.write('{"method":"initialized"}\n'+msg(3,"account/read",{}))
+                proc.stdin.flush()
+            if item.get("id")==3:
+                account = (item.get("result", {}).get("account") or {})
+                proc.stdin.write(msg(2,"account/rateLimits/read",{}))
                 proc.stdin.flush()
             if item.get("id")==2:
-                return parse(item.get("result",{}))
+                return dict(parse(item.get("result",{})), account_type=account.get("type","unknown"),
+                            plan=account.get("planType","unknown"))
         raise ValueError("Codex 额度查询未完成")
     finally:
         timer.cancel()
@@ -55,17 +67,31 @@ def current(codex, refresh=False):
         try:
             value=read(codex)
         except (OSError,ValueError,TypeError):
-            value={"remaining":None,"reset":None,"blocked":False,"error":"未能读取五小时额度"}
-        cached.update(value,checked=int(time.time()))
+            value={"remaining":None,"reset":None,"blocked":False,"quota_status":"unknown",
+                   "quota_source":"codex app-server","provider":"openai","error":"未能读取五小时额度"}
+        cached.clear()
+        cached.update(value,checked=int(time.time()),reserve_threshold=reserve_threshold())
         return dict(cached)
 
 
-def protected(t):
-    if t["agent"]!="Codex": return False
-    # 未识别的路由保守地按 GPT 管理。
-    model=t["model"].lower().split("/")[-1]
-    return not model.startswith(("claude-","gemini-","deepseek-","qwen-","qwen3","glm-"))
+def reserve_threshold():
+    threshold = int(os.environ.get("TEAMDESK_RESERVE_PERCENT", 25))
+    if not 0 <= threshold <= 100:
+        raise ValueError("TEAMDESK_RESERVE_PERCENT 必须在 0 至 100 之间")
+    return threshold
 
 
-def restricted(q):
-    return q["remaining"] is None or q["blocked"] or q["remaining"]<25
+def protected(task):
+    return task["agent"] == "Codex" and task.get("billing_source") != "free"
+
+
+def restricted(value):
+    return value.get("remaining") is None or value.get("blocked", False) or value["remaining"] < reserve_threshold()
+
+def public_snapshot():
+    value = dict(cached)
+    if not value:
+        return {"quota_status": "unknown", "reserve_threshold": reserve_threshold()}
+    if value.get("quota_status") == "verified" and time.time() - value.get("checked", 0) > 120:
+        value["quota_status"] = "stale"
+    return value

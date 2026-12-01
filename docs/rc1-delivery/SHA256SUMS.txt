@@ -1,0 +1,2 @@
+239ca5efba26804a5199157f5acd57c6a109720b5b3df2cb1b45a6fe4bbe0d86  TeamDesk-RC1-candidate.zip
+0b5e8111de291f009aa80fd926914f7efbdcbb5788eca653579b02d578f9d0e3  SOURCE_MANIFEST.json
